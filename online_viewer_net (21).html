@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Test sample</title>
+    <link rel="icon" href="/favicon.ico">
+
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+            text-align: center;
+        }
+
+        .bg-container {
+            width: 100vw;
+            height: 100vh;
+            object-fit: fill;
+            display: block;
+            filter: blur(5px);
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            -webkit-text-stroke: 4px black;
+            paint-order: stroke fill;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 48px;
+            outline: none;
+            margin: 0;
+            cursor: text;
+            pointer-events: auto;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            text-align: left;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .controls label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .controls input,
+        .controls select {
+            width: 110px;
+            box-sizing: border-box;
+        }
+
+        .controls input[type="checkbox"] {
+            width: auto;
+        }
+
+        .controls input[type="range"] {
+            width: 110px;
+        }
+
+        #capBox {
+            position: fixed;
+            left: 100px;
+            top: 100px;
+            width: 400px;
+            height: 220px;
+            z-index: 9;
+            border: 1px solid #888;
+            background: rgba(128, 128, 128, 0.25);
+            box-sizing: border-box;
+            display: none;
+            pointer-events: none;
+        }
+
+        #capBox .edge {
+            position: absolute;
+            pointer-events: auto;
+            cursor: move;
+            touch-action: none;
+        }
+
+        #capBox .edge.n { top: 0; left: 0; right: 0; height: 8px; }
+        #capBox .edge.s { bottom: 0; left: 0; right: 0; height: 8px; }
+        #capBox .edge.w { left: 0; top: 0; bottom: 0; width: 8px; }
+        #capBox .edge.e { right: 0; top: 0; bottom: 0; width: 8px; }
+
+        #capBox .pt {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            box-sizing: border-box;
+            background: #ddd;
+            border: 1px solid #666;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        #capBox .pt.nw { left: -5px; top: -5px; cursor: nwse-resize; }
+        #capBox .pt.n { left: calc(50% - 5px); top: -5px; cursor: ns-resize; }
+        #capBox .pt.ne { right: -5px; top: -5px; cursor: nesw-resize; }
+        #capBox .pt.e { right: -5px; top: calc(50% - 5px); cursor: ew-resize; }
+        #capBox .pt.se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+        #capBox .pt.s { left: calc(50% - 5px); bottom: -5px; cursor: ns-resize; }
+        #capBox .pt.sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
+        #capBox .pt.w { left: -5px; top: calc(50% - 5px); cursor: ew-resize; }
+
+        .controls,
+        .controls input,
+        .controls select,
+        .controls button {
+            font-family: "Comic Sans MS", "Comic Sans", Arial, sans-serif;
+        }
+
+        .capturing .controls,
+        .capturing #capBox {
+            visibility: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+    <img class="bg-container" id="background" src="https://texturelabs.org/wp-content/uploads/Texturelabs_Sky_140thumbnail.jpg" alt="Sky texture">
+
+    <div class="overlay" id="overlay">
+        <h1 id="text" contenteditable="true" spellcheck="false">Edit this text</h1>
+    </div>
+
+    <div id="capBox">
+        <div class="edge n"></div>
+        <div class="edge s"></div>
+        <div class="edge w"></div>
+        <div class="edge e"></div>
+        <div class="pt nw" data-dir="nw"></div>
+        <div class="pt n" data-dir="n"></div>
+        <div class="pt ne" data-dir="ne"></div>
+        <div class="pt e" data-dir="e"></div>
+        <div class="pt se" data-dir="se"></div>
+        <div class="pt s" data-dir="s"></div>
+        <div class="pt sw" data-dir="sw"></div>
+        <div class="pt w" data-dir="w"></div>
+    </div>
+
+    <div class="controls">
+
+        <label>
+            Text size (px)
+            <input type="number" id="fontSize" value="48" min="0">
+        </label>
+
+        <label>
+            Font family
+            <input type="text" id="fontFamily" value='Helvetica, "Helvetica Neue", Arial, sans-serif'>
+        </label>
+
+        <label>
+            Stroke (px)
+            <input type="number" id="stroke" value="4" min="0">
+        </label>
+
+        <label>
+            Paint order
+            <input type="text" id="paintOrder" value="stroke fill">
+        </label>
+
+        <label>
+            Use HTML tags
+            <input type="checkbox" id="useTags">
+        </label>
+
+        <label>
+            Image link
+            <input type="text" id="imageLink" value="https://texturelabs.org/wp-content/uploads/Texturelabs_Sky_140thumbnail.jpg">
+        </label>
+
+        <label>
+            Blur (px)
+            <input type="number" id="blur" value="5" min="0">
+        </label>
+
+        <button id="hide">Hide this</button>
+
+        <label>
+            Capture image
+            <input type="checkbox" id="capToggle">
+        </label>
+
+        <label>
+            Save as
+            <select id="capFormat">
+                <option value="mp4">mp4</option>
+                <option value="png">png</option>
+                <option value="apng">apng</option>
+                <option value="gif">gif</option>
+            </select>
+        </label>
+
+        <label>
+            FPS
+            <input type="number" id="capFps" value="15" min="1" max="60">
+        </label>
+
+        <button id="capBtn">Record</button>
+        <div id="capStatus"></div>
+
+    </div>
+
+    <script>
+        const text = document.getElementById("text");
+        const background = document.getElementById("background");
+
+        const fontSize = document.getElementById("fontSize");
+        const fontFamily = document.getElementById("fontFamily");
+        const stroke = document.getElementById("stroke");
+        const paintOrder = document.getElementById("paintOrder");
+        const useTags = document.getElementById("useTags");
+        const imageLink = document.getElementById("imageLink");
+        const blur = document.getElementById("blur");
+        const hide = document.getElementById("hide");
+
+        fontSize.addEventListener("input", () => {
+            text.style.fontSize = Math.max(0, Number(fontSize.value) || 0) + "px";
+        });
+
+        fontFamily.addEventListener("input", () => {
+            text.style.fontFamily = fontFamily.value;
+        });
+
+        stroke.addEventListener("input", () => {
+            text.style.webkitTextStrokeWidth =
+                Math.max(0, Number(stroke.value) || 0) + "px";
+        });
+
+        paintOrder.addEventListener("input", () => {
+            text.style.paintOrder = paintOrder.value;
+        });
+
+        imageLink.addEventListener("change", () => {
+            background.src = imageLink.value.trim();
+        });
+
+        imageLink.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                background.src = imageLink.value.trim();
+            }
+        });
+
+        blur.addEventListener("input", () => {
+            background.style.filter =
+                "blur(" + Math.max(0, Number(blur.value) || 0) + "px)";
+        });
+
+        const activateTags = () => {
+            text.innerHTML = text.innerHTML
+                .replace(/&lt;/g, "<")
+                .replace(/&gt;/g, ">")
+                .replace(/&amp;/g, "&");
+        };
+
+        useTags.addEventListener("change", () => {
+            if (useTags.checked) activateTags();
+            else text.textContent = text.innerHTML;
+        });
+
+        text.addEventListener("blur", () => {
+            if (useTags.checked) activateTags();
+        });
+
+        text.addEventListener("paste", (event) => {
+            if (useTags.checked) return;
+            event.preventDefault();
+            document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+        });
+
+        const controls = document.querySelector(".controls");
+
+        hide.addEventListener("click", () => {
+            controls.style.display = "none";
+        });
+
+        const showControls = () => {
+            controls.style.display = "";
+        };
+
+        background.addEventListener("click", showControls);
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") showControls();
+        });
+
+        const capBox = document.getElementById("capBox");
+        const capToggle = document.getElementById("capToggle");
+        const capFormat = document.getElementById("capFormat");
+        const capFps = document.getElementById("capFps");
+        const capBtn = document.getElementById("capBtn");
+        const capStatus = document.getElementById("capStatus");
+
+        capToggle.addEventListener("change", () => {
+            capBox.style.display = capToggle.checked ? "block" : "none";
+        });
+
+        function updateBtn() {
+            capBtn.textContent = capFormat.value === "png" ? "Snapshot" : "Record";
+        }
+        capFormat.addEventListener("change", updateBtn);
+
+        function dragger(handle, onMove) {
+            handle.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                handle.setPointerCapture(e.pointerId);
+                const start = { x: e.clientX, y: e.clientY, r: capBox.getBoundingClientRect() };
+                const move = (ev) => onMove(start, ev.clientX - start.x, ev.clientY - start.y);
+                const up = () => {
+                    handle.removeEventListener("pointermove", move);
+                    handle.removeEventListener("pointerup", up);
+                };
+                handle.addEventListener("pointermove", move);
+                handle.addEventListener("pointerup", up);
+            });
+        }
+        document.querySelectorAll("#capBox .edge").forEach((el) => {
+            dragger(el, (st, dx, dy) => {
+                capBox.style.left = Math.max(0, st.r.left + dx) + "px";
+                capBox.style.top = Math.max(0, st.r.top + dy) + "px";
+            });
+        });
+
+        document.querySelectorAll("#capBox .pt").forEach((el) => {
+            const dir = el.dataset.dir;
+            dragger(el, (st, dx, dy) => {
+                let { left, top, width, height } = st.r;
+                if (dir.includes("e")) width = st.r.width + dx;
+                if (dir.includes("s")) height = st.r.height + dy;
+                if (dir.includes("w")) { left = st.r.left + dx; width = st.r.width - dx; }
+                if (dir.includes("n")) { top = st.r.top + dy; height = st.r.height - dy; }
+                if (width < 40) { if (dir.includes("w")) left -= 40 - width; width = 40; }
+                if (height < 40) { if (dir.includes("n")) top -= 40 - height; height = 40; }
+                capBox.style.left = left + "px";
+                capBox.style.top = top + "px";
+                capBox.style.width = width + "px";
+                capBox.style.height = height + "px";
+            });
+        });
+
+        const crcTable = new Uint32Array(256).map((_, n) => {
+            let c = n;
+            for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            return c >>> 0;
+        });
+        const crc32 = (b) => {
+            let c = ~0;
+            for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8);
+            return ~c >>> 0;
+        };
+        function pngChunk(type, data) {
+            const o = new Uint8Array(12 + data.length);
+            const dv = new DataView(o.buffer);
+            dv.setUint32(0, data.length);
+            for (let i = 0; i < 4; i++) o[4 + i] = type.charCodeAt(i);
+            o.set(data, 8);
+            dv.setUint32(8 + data.length, crc32(o.subarray(4, 8 + data.length)));
+            return o;
+        }
+        async function deflate(u8) {
+            const s = new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate"));
+            return new Uint8Array(await new Response(s).arrayBuffer());
+        }
+        async function encodeAPNG(frames, w, h, fps) {
+            const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
+            const ihdr = new Uint8Array(13);
+            const idv = new DataView(ihdr.buffer);
+            idv.setUint32(0, w); idv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 6;
+            parts.push(pngChunk("IHDR", ihdr));
+            const actl = new Uint8Array(8);
+            const adv = new DataView(actl.buffer);
+            adv.setUint32(0, frames.length); adv.setUint32(4, 0);
+            parts.push(pngChunk("acTL", actl));
+            let seq = 0;
+            for (let i = 0; i < frames.length; i++) {
+                const fc = new Uint8Array(26);
+                const fdv = new DataView(fc.buffer);
+                fdv.setUint32(0, seq++); fdv.setUint32(4, w); fdv.setUint32(8, h);
+                fdv.setUint16(20, Math.round(1000 / fps)); fdv.setUint16(22, 1000);
+                parts.push(pngChunk("fcTL", fc));
+                const stride = 4 * w;
+                const raw = new Uint8Array(h * (stride + 1));
+                for (let y = 0; y < h; y++) {
+                    raw.set(frames[i].data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+                }
+                const z = await deflate(raw);
+                if (i === 0) {
+                    parts.push(pngChunk("IDAT", z));
+                } else {
+                    const d = new Uint8Array(4 + z.length);
+                    new DataView(d.buffer).setUint32(0, seq++);
+                    d.set(z, 4);
+                    parts.push(pngChunk("fdAT", d));
+                }
+                capStatus.textContent = "Encoding APNG " + (i + 1) + "/" + frames.length;
+            }
+            parts.push(pngChunk("IEND", new Uint8Array(0)));
+            return new Blob(parts, { type: "image/png" });
+        }
+        async function encodeGIF(frames, w, h, fps) {
+            const { GIFEncoder, quantize, applyPalette } =
+                await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
+            const gif = GIFEncoder();
+            frames.forEach((f, i) => {
+                const palette = quantize(f.data, 256);
+                gif.writeFrame(applyPalette(f.data, palette), w, h, { palette, delay: Math.round(1000 / fps) });
+                capStatus.textContent = "Encoding GIF " + (i + 1) + "/" + frames.length;
+            });
+            gif.finish();
+            return new Blob([gif.bytes()], { type: "image/gif" });
+        }
+        function download(blob, name) {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+
+        let session = null;
+
+        async function startCapture() {
+            const fmt = capFormat.value;
+            const fps = Math.min(60, Math.max(1, Number(capFps.value) || 15));
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: fps },
+                    audio: false,
+                    preferCurrentTab: true
+                });
+            } catch (e) {
+                capStatus.textContent = "Screen capture was denied.";
+                return;
+            }
+            const video = document.createElement("video");
+            video.srcObject = stream;
+            video.muted = true;
+            await video.play();
+
+            document.body.classList.add("capturing");
+            await new Promise((r) => setTimeout(r, 400));
+
+            const r = capBox.getBoundingClientRect();
+            const sx = video.videoWidth / innerWidth;
+            const sy = video.videoHeight / innerHeight;
+            const w = Math.max(2, Math.round(r.width * sx) & ~1);
+            const h = Math.max(2, Math.round(r.height * sy) & ~1);
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            const draw = () => ctx.drawImage(video, r.left * sx, r.top * sy, r.width * sx, r.height * sy, 0, 0, w, h);
+
+            session = { fmt, fps, stream, video, canvas, ctx, draw, w, h, frames: [], chunks: [] };
+
+            if (fmt === "png") {
+                draw();
+                await stopCapture();
+                return;
+            }
+
+            if (fmt === "mp4") {
+                const mime = ["video/mp4;codecs=avc1", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m));
+                session.ext = mime ? "mp4" : "webm";
+                if (!mime) capStatus.textContent = "mp4 unsupported here, saving webm.";
+                const rec = new MediaRecorder(canvas.captureStream(fps), mime ? { mimeType: mime } : {});
+                rec.ondataavailable = (e) => e.data.size && session.chunks.push(e.data);
+                session.rec = rec;
+                rec.start();
+            }
+
+            session.timer = setInterval(() => {
+                draw();
+                if (fmt !== "mp4") session.frames.push(ctx.getImageData(0, 0, w, h));
+            }, 1000 / fps);
+
+            stream.getVideoTracks()[0].onended = () => session && stopCapture();
+            capBtn.textContent = "Stop";
+            capBtn.dataset.rec = "1";
+        }
+
+        async function stopCapture() {
+            const s = session;
+            session = null;
+            clearInterval(s.timer);
+            s.stream.getTracks().forEach((t) => t.stop());
+            document.body.classList.remove("capturing");
+            capBtn.dataset.rec = "";
+            updateBtn();
+
+            try {
+                if (s.fmt === "png") {
+                    capStatus.textContent = "Saving PNG...";
+                    s.canvas.toBlob((b) => { download(b, "capture.png"); capStatus.textContent = "Saved capture.png"; });
+                } else if (s.fmt === "mp4") {
+                    await new Promise((res) => { s.rec.onstop = res; s.rec.stop(); });
+                    download(new Blob(s.chunks, { type: s.rec.mimeType }), "capture." + s.ext);
+                    capStatus.textContent = "Saved capture." + s.ext;
+                } else if (s.fmt === "apng") {
+                    download(await encodeAPNG(s.frames, s.w, s.h, s.fps), "capture.apng");
+                    capStatus.textContent = "Saved capture.apng";
+                } else if (s.fmt === "gif") {
+                    download(await encodeGIF(s.frames, s.w, s.h, s.fps), "capture.gif");
+                    capStatus.textContent = "Saved capture.gif";
+                }
+            } catch (e) {
+                capStatus.textContent = "Save failed: " + e.message;
+            }
+        }
+
+        capBtn.addEventListener("click", () => {
+            if (!capToggle.checked) {
+                capStatus.textContent = "Turn on Capture image first.";
+                return;
+            }
+            if (session) stopCapture();
+            else startCapture();
+        });
+    </script>
+
+</body>
+
+</html>
